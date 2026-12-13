@@ -1,5 +1,7 @@
 # Sam’s Inbox
 
+[Download the standalone sample](https://github.com/ThatGuySam/sams-inbox/raw/refs/heads/main/demo/index.html) and open it in your browser. [Pencil menu](demo/tools.png) · [Navigation](demo/drawer.png)
+
 Explore a day of fictional email. Expand the pencil, swipe a row or press Ctrl / Cmd K. Group cleanup previews the affected mail and protects pins.
 
 Run `node pack.mjs index.html` with Node 20+ and open index.html. Changes to sample messages stay on this device. Drafts are local and unsent.
