@@ -44,3 +44,4 @@ target/
 
 /index.html
 *.json
+!/package.json

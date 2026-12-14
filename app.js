@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 const $ = (s) => document.querySelector(s),
   main = $("main"),
-  modal = $("dialog"),
+  modal = InboxSheets,
   bar = $("header"),
   toast = $("aside");
 const esc = (s) =>
@@ -240,10 +240,24 @@ function save() {
       localStorage.setItem(key, JSON.stringify({ mail, settings }));
     } catch {}
 }
+function motionAllowed() {
+  return settings.mode !== "Reduced" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+function settle(element, offset) {
+  if (!element || !motionAllowed()) return;
+  element.animate(
+    [
+      { opacity: 0, translate: offset },
+      { opacity: 1, translate: "0 0" },
+    ],
+    { duration: 185, easing: "cubic-bezier(.23,1,.32,1)" },
+  );
+}
 function note(msg, undo = false) {
   clearTimeout(timer);
   toast.innerHTML = esc(msg) + (undo ? '<button data-a="undo">Undo</button>' : "");
   toast.hidden = false;
+  settle(toast, "0 7px");
   timer = setTimeout(() => (toast.hidden = true), 6000);
 }
 toast.hidden = true;
@@ -410,9 +424,11 @@ function draw(animate = true) {
 function go(f) {
   query.value = "";
   bar.classList.remove("searching");
+  const changed = folder !== f;
   folder = f;
   openId = expanded = focusId = null;
   draw(false);
+  if (changed) settle($("h1"), "0 4px");
   scrollTo(0, 0);
 }
 query.addEventListener("input", () => {
@@ -422,10 +438,9 @@ query.addEventListener("input", () => {
 const option = (a, i, title, k = "") =>
   `<button class="option" data-a="${esc(a)}">${icon(i)}${esc(title)}${k !== "" ? `<kbd>${esc(k)}</kbd>` : ""}</button>`;
 function panel(title, body, cls = "") {
-  modal.className = cls;
-  modal.innerHTML = `<div class="title"><h2>${esc(title)}</h2>${btn("close", "X", "Close")}</div>${body}`;
+  const surface = modal.show(title, body, cls === "drawer");
   if (cls === "drawer") {
-    for (const el of modal.querySelectorAll(".option")) {
+    for (const el of surface.querySelectorAll(".option")) {
       const f = el.dataset.a.slice(3);
       el.style.setProperty(
         "--accent",
@@ -443,14 +458,29 @@ function panel(title, body, cls = "") {
       if (f === folder) el.setAttribute("aria-current", "page");
     }
   }
-  if (!modal.open) modal.showModal();
 }
+// Keep interrupted edits in this tab only, including replies to imported mail.
+const edits = new Map();
 function compose(m, reply = false, reminder = false) {
   panel(
     reminder ? "New reminder" : reply ? "Reply" : "New draft",
-    `<form>${reminder ? "" : `<input aria-label="To" placeholder="To" value="${esc(m?.from)}">`}<input aria-label="Subject" placeholder="${reminder ? "Remind me to…" : "Subject"}" value="${esc((reply ? "Re: " : "") + (m?.subject || ""))}"><textarea aria-label="Message" placeholder="Write a note…">${esc(reply ? "" : m?.body)}</textarea><small>Local only · Sending is off</small><button class="primary">${reminder ? "Add reminder" : "Save draft"}</button></form>`,
+    `<form>${reminder ? "" : `<input aria-label="To" placeholder="To" value="${esc(m?.from)}">`}<input aria-label="Subject" placeholder="${reminder ? "Remind me to…" : "Subject"}" value="${esc((reply ? "Re: " : "") + (m?.subject || ""))}"><textarea aria-label="Message" placeholder="Write a note…">${esc(reply ? "" : m?.body)}</textarea><small>Local only · Sending is off</small><div class="form-actions"><button type="button" data-a="discard" hidden>Discard</button><button class="primary">${reminder ? "Add reminder" : "Save draft"}</button></div></form>`,
   );
-  const form = $("form");
+  const form = $(".panel form");
+  const editKey = JSON.stringify([m?.id, reply, reminder]);
+  const fields = [...form.querySelectorAll("input, textarea")];
+  const discard = form.querySelector("[data-a=discard]");
+  const saved = edits.get(editKey);
+  if (saved) fields.forEach((field, i) => (field.value = saved[i]));
+  discard.hidden = !saved;
+  form.addEventListener("input", () => {
+    edits.set(
+      editKey,
+      fields.map((field) => field.value),
+    );
+    discard.hidden = false;
+  });
+  discard.onclick = () => edits.delete(editKey);
   form.elements[0].focus();
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -473,6 +503,7 @@ function compose(m, reply = false, reminder = false) {
       pin: reminder,
       label: "",
     };
+    edits.delete(editKey);
     modal.close();
     change(reminder ? "Reminder added" : "Saved in Drafts", () => {
       if (m && !reply) Object.assign(m, item);
@@ -486,7 +517,12 @@ function run(a, id = focusId, set) {
     [cmd, arg] = a.split(":");
   if (cmd === "new") return toggleTools(!dial.classList.contains("show"));
   toggleTools(false);
-  if (modal.open) modal.close();
+  if (
+    modal.open &&
+    !["motion", "compact", "settings", "commands", "compose", "reminder", "later"].includes(cmd)
+  )
+    modal.close();
+  if (cmd === "close" || cmd === "discard") return;
   if (cmd === "go") return go(arg);
   if (cmd === "menu" && bar.classList.contains("searching")) return go(folder);
   if (cmd === "menu")
@@ -526,6 +562,7 @@ function run(a, id = focusId, set) {
   if (cmd === "reset") {
     temp = false;
     mail = structuredClone(base);
+    edits.clear();
     undoStack = [];
     save();
     go("Inbox");
@@ -556,15 +593,15 @@ function run(a, id = focusId, set) {
         all.map((x) => option(...x)).join("") +
         "<p>J / K to move · Enter to open · Esc to close<br>Search with from:, label:, is:unread, is:pinned</p>",
     );
-    const input = $("dialog input");
+    const input = $(".panel input");
     input.focus();
     input.addEventListener("input", () => {
-      modal.querySelectorAll(".option").forEach((el) => {
+      document.querySelectorAll(".panel .option").forEach((el) => {
         el.hidden = !el.textContent.toLowerCase().includes(input.value.toLowerCase());
       });
     });
     input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") $("dialog .option:not([hidden])")?.click();
+      if (e.key === "Enter") $(".panel .option:not([hidden])")?.click();
     });
     return;
   }
@@ -612,6 +649,7 @@ function run(a, id = focusId, set) {
     m.unread = false;
     save();
     draw();
+    if (openId) settle($(".active section"), "0 -6px");
     return;
   }
   if (cmd === "pin")
@@ -625,7 +663,10 @@ function run(a, id = focusId, set) {
       m.until = 0;
       openId = null;
     });
-  if (cmd === "later" && m.until) return change("Back in Inbox", () => (m.until = 0));
+  if (cmd === "later" && m.until) {
+    modal.close();
+    return change("Back in Inbox", () => (m.until = 0));
+  }
   if (cmd === "later")
     return panel(
       "Snooze until",
@@ -674,16 +715,7 @@ main.addEventListener("focusin", (e) => {
   if (row) focusId = row.classList.contains("bundle") ? null : +row.dataset.id;
 });
 document.addEventListener("click", (e) => {
-  if (e.target === modal) {
-    const rect = modal.getBoundingClientRect();
-    if (
-      e.clientX < rect.left ||
-      e.clientX > rect.right ||
-      e.clientY < rect.top ||
-      e.clientY > rect.bottom
-    )
-      return modal.close();
-  }
+  if (e.target.closest('.panel[data-state="closed"]')) return;
   const b = e.target.closest("[data-a]");
   if (!b) return;
   const r = b.closest("[data-set]"),
@@ -695,8 +727,9 @@ document.addEventListener("click", (e) => {
   if (i >= 0 && !modal.open && e.detail === 0) focusRow(i);
 });
 document.addEventListener("keydown", (e) => {
+  if (e.defaultPrevented) return;
   const k = e.key.toLowerCase();
-  if ((e.metaKey || e.ctrlKey) && k === "k" && !$("dialog[open] form")) {
+  if ((e.metaKey || e.ctrlKey) && k === "k" && !$(".panel[data-state=open] form")) {
     e.preventDefault();
     return modal.open ? modal.close() : run("commands");
   }
@@ -744,6 +777,7 @@ $("#import").addEventListener("change", async (e) => {
     if (file.size > 2000000) throw Error();
     mail = convert(JSON.parse(await file.text()));
     temp = true;
+    edits.clear();
     undoStack = [];
     go("Inbox");
     note("Session only · Reload to leave");
@@ -764,7 +798,31 @@ function wake() {
     note("Back in Inbox");
   }
 }
+function arrival() {
+  if (!motionAllowed()) return;
+  try {
+    if (sessionStorage.getItem("inbox-arrived")) return;
+    sessionStorage.setItem("inbox-arrived", "1");
+  } catch {}
+  const cover = document.createElement("div");
+  cover.id = "arrival";
+  cover.setAttribute("aria-hidden", "true");
+  cover.innerHTML = `<svg class="cover"><mask id="window">
+    <rect width="100%" height="100%" fill="white"/>
+    <circle cx="50%" cy="50%" fill="black"/>
+  </mask><rect width="100%" height="100%" fill="#3979ee" mask="url(#window)"/></svg>${icon("Mail")}`;
+  document.body.append(cover);
+  const skip = () => {
+    cover.remove();
+    document.removeEventListener("pointerdown", skip);
+    document.removeEventListener("keydown", skip);
+  };
+  document.addEventListener("pointerdown", skip);
+  document.addEventListener("keydown", skip);
+  setTimeout(skip, 520);
+}
 wake();
+arrival();
 setInterval(wake, 30000);
 draw(false);
 InboxMotion.swipe(main, (id, a) => {
