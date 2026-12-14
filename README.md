@@ -22,3 +22,11 @@ The optional local importer accepts INBOX_PROVIDER set to mailflare or stalwart.
 | Stalwart | STALWART_BASE_URL | STALWART_TOKEN |
 
 Redirect output from `node import.mjs` into a protected JSON file outside this checkout. Only the browser needs the snapshot. Keep the key on the trusted machine. The client expects a JMAP session at /jmap/session and refuses redirects and cross-origin endpoints. The provider might grant broader permissions than the importer uses. Neither integration has been tested on a live account.
+
+## Verification and next steps
+
+On December 13, 2026, [revision 4c38837](https://github.com/ThatGuySam/sams-inbox/commit/4c38837046a3eccebabd8885a7de466529008563) passed the [Chromium interaction checks](browser.cjs) at desktop and phone widths and all seven [mock provider tests](import.test.mjs).
+
+1. Compare the hosted copy with the [standalone demo](demo/index.html). Check that the pencil opens the tools and the navigation drawer shows the colored categories.
+2. Try [swipes](motion.js) in Safari on an iPhone. Check both directions on messages and bundles, then scroll vertically and try an edge swipe. Watch for accidental zoom or browser navigation.
+3. Test each importer with a disposable mailbox. Compare read flags before and after importing and keep the exported mail outside the repository.
