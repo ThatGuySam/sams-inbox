@@ -29,7 +29,9 @@ Redirect output from `node import.mjs` into a protected JSON file outside this c
 
 ## Verification and next steps
 
-On December 13, 2026, [revision 4c38837](https://github.com/ThatGuySam/sams-inbox/commit/4c38837046a3eccebabd8885a7de466529008563) passed the [Chromium interaction checks](browser.cjs) at desktop and phone widths and all seven [mock provider tests](import.test.mjs).
+As of December 15, 2026, the [standalone demo](demo/index.html) includes the [motion and sheet changes](https://github.com/ThatGuySam/sams-inbox/commit/32456e948a85b3bfbf38e3200fe818edadd43257). The [Chromium interaction checks](browser.cjs), [phone gesture checks](sheets.test.cjs) and all seven [mock provider tests](import.test.mjs) passed on that build.
+
+Start with the draft exercise below on an iPhone with the keyboard open. Try each hand and check that pulling down on the title dismisses the sheet while selecting text leaves it open. If a gesture fails, see [sheet handling](sheets.jsx). For draft recovery and the opening animation, see [the app](app.js) and [motion styles](style.css).
 
 1. Compare the hosted copy with the [standalone demo](demo/index.html). Check that the pencil opens the tools and the navigation drawer shows the colored categories.
 2. Try [swipes](motion.js) in Safari on an iPhone. Check both directions on messages and bundles, then scroll vertically and try an edge swipe. Watch for accidental zoom or browser navigation.
@@ -42,6 +44,6 @@ On December 13, 2026, [revision 4c38837](https://github.com/ThatGuySam/sams-inbo
 | <img src="demo/draft-before.png" width="240" alt="Centered draft dialog with a gap below Save draft"> | <img src="demo/draft-sheet.png" width="240" alt="Bottom sheet with a grip, round close button and Save draft near the lower edge"> |
 | The close button sat near the top third of the phone. Closing lost the current text. | The title and surrounding surface accept a downward pull. The 44 px close button stays above the scrolling fields. |
 
-To reproduce on the sample, press C, type a note, pull down and press C again. The text should return. Use Discard and reopen to check that it clears. In Preferences, a short pull on Density should settle without switching the setting. A longer pull closes the sheet. In Commands, scroll up through the list before trying to dismiss.
+To reproduce on the sample, open Draft email from the pencil menu (or press C), type a note, pull down and reopen Draft email. The text should return. Use Discard and reopen to check that it clears. In Preferences, a short pull on Density should settle without switching the setting. A longer pull closes the sheet. In Commands, scroll up through the list before trying to dismiss.
 
 The touch suite uses Chromium at 360 × 640 and 430 × 932. It starts pulls near the left edge of the title and near the right edge of a setting. These coordinates test gesture handling. Physical thumb comfort, hand coverage, VoiceOver and the iOS keyboard still need device checks.
